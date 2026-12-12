@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tranquilein · Demo (simulación)</title>
+<style>
+:root{
+  --bg:#0B0B0D; --red:#E5243B; --red-text:#FF5C70; --ink:#F2F2F0; --mute:#A9A9AE; --line:#2A2A30;
+  --card:#141417; --card2:#1B1B20; --green:#3DDC84; --green-ink:#04210F;
+  --font:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font)}
+::selection{background:var(--red);color:#fff}
+input,select,textarea{caret-color:var(--red)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tn{font-variant-numeric:tabular-nums}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;transform:translate(-50%,-50%)}
+
+/* ---------- Panel izquierdo ---------- */
+#see{position:absolute;left:28px;top:12px;width:440px;height:664px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column}
+#see h1{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
+.row{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row .lb{font-size:16px;line-height:1.25;color:#D6D6D8}
+.row .vl{font-size:19px;font-weight:700;text-align:right;white-space:nowrap}
+.row .vl.on{color:#fff}.row .vl.off{color:#C9C9CC;font-weight:600}
+.chip{font-size:16px;font-weight:700;text-align:center;border:1.5px solid #4a4a52;color:#8d8d93;border-radius:999px;padding:1px 0;min-height:26px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.chip.none{border-color:transparent}
+.total{margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
+.score{display:flex;align-items:baseline;gap:10px}
+.score .n{font-size:84px;line-height:1;font-weight:800;display:inline-block;transform-origin:left bottom}
+.score .of{font-size:36px;font-weight:600;color:var(--mute)}
+.score.bump .n{animation:bump .6s var(--ease)}
+@keyframes bump{0%{transform:scale(1.35);color:var(--red-text)}100%{transform:scale(1);color:var(--ink)}}
+.note{font-size:16px;color:#B8B8BC;margin-top:6px;line-height:1.3}
+.state{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:18px;color:#D6D6D8;background:var(--card2);border-radius:12px;padding:10px 14px}
+.state b{font-size:20px;color:#fff}
+.dot{width:12px;height:12px;border-radius:50%;background:#7b7b82;flex:none}
+.state[data-s="Interceptado"] .dot,.state[data-s="Bloqueado"] .dot{background:var(--red)}
+.state[data-s="Verificado"] .dot,.state[data-s="Número de confianza"] .dot{background:#fff}
+
+/* ---------- Teléfono ---------- */
+#pwrap{position:absolute;left:488px;top:12px;width:304px;height:658px}
+#phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(.78);transform-origin:top left;background:#050506;border:10px solid #26262b;border-radius:54px;box-shadow:0 0 0 2px #0e0e10;overflow:hidden}
+#phone .cam{position:absolute;top:14px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;border:2px solid #1d1d22;z-index:60}
+#sbar{position:absolute;top:0;left:0;right:0;height:42px;padding:12px 26px 0 28px;display:flex;justify-content:space-between;align-items:center;z-index:50;font-size:15px;font-weight:600;color:#fff;pointer-events:none}
+#sbar .r{display:flex;align-items:center;gap:8px;pointer-events:auto}
+#sbar svg{width:16px;height:16px}
+.pill{display:flex;align-items:center;gap:5px;background:var(--green);color:var(--green-ink);border-radius:999px;padding:2px 10px 2px 8px;font-size:13px;font-weight:700}
+.pill[hidden]{display:none}
+.pill svg{width:13px;height:13px}
+#screen{position:absolute;inset:0}
+.scr{position:absolute;inset:0;padding:48px 18px 34px;display:flex;flex-direction:column;background:#0B0B0D;overflow:hidden}
+#navbar{position:absolute;left:0;right:0;bottom:0;height:30px;z-index:55;display:flex;justify-content:center;align-items:center}
+#navbar button{width:120px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:10px}
+#navbar i{display:block;width:104px;height:5px;border-radius:3px;background:#E8E8E8;opacity:.85}
+#navbar button:hover i{opacity:1}
+.ico svg,.ib svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* home */
+.home{background:radial-gradient(120% 80% at 50% 0%,#17171c 0,#0B0B0D 70%)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 6px;margin-top:22px}
+.app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;color:#E6E6E6;padding:4px 0;border-radius:14px}
+.app .ico{width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;padding:15px;color:#fff;background:#2a2a30;transition:transform .15s var(--ease)}
+.app:hover .ico{transform:scale(1.06)}.app:active .ico{transform:scale(.95)}
+.hello{margin-top:auto;font-size:13px;color:#8d8d93;text-align:center}
+/* llamadas */
+.callscr{align-items:center;text-align:center}
+.callscr .top{margin-top:70px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.avatar{width:92px;height:92px;border-radius:50%;background:#26262b;display:flex;align-items:center;justify-content:center;padding:24px;color:#cfcfd2}
+.avatar svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.callscr .big{font-size:30px;font-weight:700;letter-spacing:-.01em}
+.callscr .sub{font-size:16px;color:#bdbdc2}
+.callscr .timer{font-size:44px;font-weight:300;margin-top:6px}
+.callscr .acts{margin-top:auto;margin-bottom:40px;display:flex;gap:46px}
+.rnd{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px;color:#ddd}
+.rnd .c{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:19px;transition:transform .15s var(--ease),filter .15s}
+.rnd .c svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rnd:hover .c{filter:brightness(1.12)}.rnd:active .c{transform:scale(.93)}
+.rnd .c.g{background:var(--green);color:var(--green-ink)}
+.rnd .c.r{background:var(--red);color:#fff}
+.rnd .c.n{background:#2d2d33;color:#fff}
+.rnd .c.hang svg{transform:rotate(135deg)}
+/* banco */
+.bank{background:#101114;padding-left:0;padding-right:0}
+.bhead{padding:52px 20px 22px;display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700;color:#fff}
+.bhead .ib{width:38px;height:38px;padding:7px;border-radius:12px;background:rgba(255,255,255,.18)}
+.b-mibanco .bhead{background:#1D4ED8}.b-austral .bhead{background:#B45309}
+.bank .scrbody{padding:18px 20px;display:flex;flex-direction:column;gap:14px;flex:1}
+.bank h2{font-size:26px}
+.bank .saldo{display:inline-block;align-self:flex-start;font-size:14px;color:#c7c7cc;border:1px solid #34343b;border-radius:999px;padding:4px 12px}
+.bbtns{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}
+.bbtns button{background:#1c1d22;border-radius:14px;padding:16px;text-align:left;font-size:17px;font-weight:600;transition:background .15s}
+.bbtns button:hover{background:#26272d}.bbtns button:active{background:#2f3036}
+.badge{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:#F2F2F0;color:#0B0B0D;font-weight:700;font-size:15px;border-radius:999px;padding:6px 14px 6px 10px}
+.badge svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.linkbtn{margin-top:auto;align-self:center;font-size:15px;color:#c7c7cc;padding:10px 18px;border-radius:999px;border:1px solid #34343b}
+.linkbtn:hover{background:#1c1d22}
+/* intercepción */
+.hit{background:var(--red);color:#fff;padding:60px 22px 40px;animation:enter .22s var(--ease) both}
+@keyframes enter{from{clip-path:inset(0 0 100% 0);transform:translateY(-14px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.hit h2{font-size:42px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin-bottom:18px}
+.hit ul{list-style:none;display:flex;flex-direction:column;gap:12px;margin-bottom:18px}
+.hit li{font-size:24px;line-height:1.2;font-weight:600;padding-left:34px;position:relative}
+.hit li svg{position:absolute;left:0;top:2px;width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hit .rec{font-size:19px;line-height:1.3;border-top:2px solid rgba(255,255,255,.55);padding-top:14px}
+.hit .btns{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.btn{border-radius:16px;padding:15px 16px;font-size:20px;font-weight:700;text-align:center;transition:background .15s,transform .1s,opacity .15s}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.w{background:#fff;color:#0B0B0D}.btn.w:hover:not(:disabled){background:#e9e9e6}
+.btn.o{border:2.5px solid #fff;color:#fff}.btn.o:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.btn.rd{background:var(--red);color:#fff}.btn.rd:hover:not(:disabled){background:#cf1f35}
+.btn.gh{border:2px solid #4a4a52;color:#F2F2F0}.btn.gh:hover:not(:disabled){background:#1f1f24}
+.hit button:focus-visible,.blk button:focus-visible{outline-color:#fff}
+/* verificación */
+.ver{padding:60px 22px 40px;background:#0B0B0D}
+.ver h2{font-size:30px;line-height:1.1;margin-bottom:16px}
+.ver label{font-size:16px;color:#cfcfd2;margin-bottom:6px;display:block}
+.ver select,.ver input{width:100%;font-size:20px;padding:13px 14px;border-radius:12px;background:#1b1b20;color:#fff;border:2px solid #3a3a42;margin-bottom:16px;font-family:inherit}
+.ver input:focus{border-color:var(--red)}
+.ver .rule{font-size:19px;line-height:1.35;background:#1b1b20;border-radius:14px;padding:14px 16px;margin-bottom:18px;color:#F2F2F0}
+.ver .btns{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+/* bloqueado */
+.blk{padding:60px 22px 40px;background:#0B0B0D;align-items:stretch}
+.blk .band{background:var(--red);border-radius:18px;padding:18px 18px 20px}
+.blk h2{font-size:46px;line-height:1;font-weight:800;letter-spacing:-.02em;color:#fff}
+.blk .tx{font-size:18px;margin-top:8px;color:#fff}
+.blk .cd{margin:22px 0 4px;text-align:center;font-size:120px;line-height:1;font-weight:800;color:var(--red-text)}
+.blk .cdl{text-align:center;font-size:16px;color:#cfcfd2}
+.blk .btns{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+/* mis familiares */
+.fam{padding-top:48px}
+.fam .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fam .hd h2{font-size:22px}
+.ib.back{width:40px;height:40px;padding:8px;border-radius:50%;color:#fff}.ib.back:hover{background:#26262b}
+.flist{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow:auto}
+.fi{background:#17171b;border-radius:12px;padding:10px 14px;font-size:15px}
+.fi b{font-size:17px}.fi span{display:block;color:#bdbdc2;margin-top:2px}
+.fam form{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fam input{background:#1b1b20;color:#fff;border:2px solid #3a3a42;border-radius:10px;padding:10px 12px;font-size:15px;width:100%;font-family:inherit}
+.fam input:focus{border-color:var(--red)}
+.fam .full{grid-column:1/3}
+.fam .err{grid-column:1/3;color:var(--red-text);font-size:14px;min-height:18px}
+.fam .btn{padding:12px}
+/* toast */
+#toast{position:absolute;left:18px;right:18px;bottom:46px;z-index:58;background:#F2F2F0;color:#0B0B0D;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;text-align:center;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
+#toast.show{opacity:1;transform:none}
+#foot{position:absolute;left:0;right:0;top:682px;text-align:center;font-size:14px;color:#C4C4C8}
+
+/* ---------- Guía de la demo ---------- */
+#pres{position:absolute;left:830px;top:12px;width:420px;height:664px;padding:16px 18px;border:1px solid #26262c;border-radius:16px;color:var(--mute);display:flex;flex-direction:column;gap:10px}
+#pres.hidden{display:none}
+#pres h3{font-size:14px;font-weight:600;color:#C4C4C8;display:flex;justify-content:space-between;letter-spacing:.02em}
+#pres h3 span{font-weight:400;font-size:13px}
+#g-count{font-size:18px;font-weight:700;color:var(--ink)}
+#g-track{height:6px;border-radius:3px;background:#26262c;overflow:hidden}
+#g-bar{height:100%;width:0;background:var(--red);border-radius:3px;transition:width .35s var(--ease)}
+#g-title{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.01em;color:#fff;margin-top:6px}
+#g-txt{display:flex;flex-direction:column;gap:10px}
+#g-txt p{font-size:19px;line-height:1.35;color:#E4E4E6}
+#g-close{font-size:28px;line-height:1.15;font-weight:800;color:#fff;border-left:4px solid var(--red);padding-left:14px;margin-top:4px}
+#g-close[hidden]{display:none}
+#g-next{margin-top:auto;background:var(--red);color:#fff;font-size:26px;font-weight:800;border-radius:16px;padding:18px 16px;width:100%;transition:background .15s,transform .1s}
+#g-next:hover{background:#cf1f35}#g-next:active{transform:scale(.98)}
+#pres .sec{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pres .sb{border:1px solid #34343b;border-radius:10px;padding:10px 8px;font-size:15px;font-weight:600;color:#D6D6D8;background:#131316;text-align:center}
+#pres .sb:hover:not(:disabled){background:#1d1d22;color:#fff}
+#pres .sb:disabled{opacity:.4;cursor:not-allowed}
+#pres .sb.full{grid-column:1/3}
+#keys{font-size:13px;line-height:1.4;color:#9d9da3;text-align:center}
+kbd{font-family:inherit;font-size:12px;font-weight:700;min-width:20px;text-align:center;border:1px solid #3a3a42;border-radius:6px;padding:0 5px;color:#fff;background:#0B0B0D}
+.callscr .cap{margin-top:22px;background:#1b1b20;border:1px dashed #5a5a63;border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.3;color:#F2F2F0;max-width:320px}
+.callscr .cap small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#A9A9AE;margin-bottom:4px}
+.app span.lbl-long{font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <section id="see" aria-label="Lo que Tranquilein ve">
+    <h1>Lo que Tranquilein ve</h1>
+    <div class="row"><span class="lb">Llamada activa</span><span class="vl" id="v-call"></span><span class="chip" id="c-call">+3</span></div>
+    <div class="row"><span class="lb">Número guardado</span><span class="vl" id="v-saved"></span><span class="chip none"></span></div>
+    <div class="row"><span class="lb">App bancaria abierta durante la llamada</span><span class="vl" id="v-bank"></span><span class="chip" id="c-bank">+3</span></div>
+    <div class="row"><span class="lb">Llamada de más de 3 min</span><span class="vl tn" id="v-long"></span><span class="chip" id="c-long">+1</span></div>
+    <div class="row"><span class="lb">Horario nocturno (23:00–06:00)</span><span class="vl tn" id="v-night"></span><span class="chip" id="c-night">+1</span></div>
+    <div class="total">
+      <div class="score" id="score"><span class="n tn" id="s-n">0</span><span class="of tn">/ 8</span></div>
+      <p class="note">Informativo. En esta versión el puntaje no decide nada.</p>
+      <div class="state" id="state" data-s="Vigilando"><span class="dot"></span><span>Estado:</span><b id="s-state">Vigilando</b></div>
+    </div>
+  </section>
+
+  <div id="pwrap">
+    <div id="phone">
+      <div class="cam"></div>
+      <div id="sbar">
+        <span class="tn" id="clock">02:40</span>
+        <span class="r">
+          <button class="pill tn" id="pill" data-act="tocall" hidden aria-label="Volver a la llamada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.1 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span id="pilltxt">00:00</span></button>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-3M9 20v-7M14 20V9M19 20V4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9 7h6"/></svg>
+        </span>
+      </div>
+      <div id="screen"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="navbar"><button data-act="home" aria-label="Inicio"><i></i></button></div>
+    </div>
+  </div>
+  <div id="foot">Simulación con datos ficticios · Tranquilein no graba audio ni lee mensajes.</div>
+
+  <aside id="pres" aria-label="Guía de la demo">
+    <h3>Guía de la demo <span>P para ocultar</span></h3>
+    <div id="g-count" class="tn" aria-live="polite">Paso 1 de 9</div>
+    <div id="g-track"><div id="g-bar"></div></div>
+    <div id="g-title"></div>
+    <div id="g-txt" aria-live="polite"></div>
+    <p id="g-close" hidden>Cuelga. Verifica. Recién ahí, transfiere.</p>
+    <button id="g-next" data-g="next">Siguiente</button>
+    <div class="sec">
+      <button class="sb" id="g-back" data-g="back">Atrás</button>
+      <button class="sb" data-g="reset">Reiniciar</button>
+      <button class="sb full" id="fs">Pantalla completa</button>
+    </div>
+    <p id="keys"><kbd>→</kbd> <kbd>Espacio</kbd> <kbd>Enter</kbd> siguiente · <kbd>←</kbd> atrás · <kbd>R</kbd> reiniciar · <kbd>F</kbd> pantalla completa</p>
+  </aside>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var stage=$('#stage');
+function fit(){var s=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
+addEventListener('resize',fit);fit();
+
+/* ---------- Íconos (trazo 1.8, redondeado) ---------- */
+var P={
+ phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.1 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+ msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ cam:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+ set:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+ bank:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+ austral:'<circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6z"/>',
+ freno:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',
+ warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>'
+};
+function ic(n,cls){return '<span class="'+(cls||'ib')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg></span>'}
+function svg(n){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>'}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+/* ---------- Familiares ---------- */
+var PRE=[{nombre:'Camila',relacion:'hija',numero:'+56 9 8765 4321',palabra:'tortuga'}];
+function loadAdded(){try{var r=localStorage.getItem('freno.fam');var a=r?JSON.parse(r):[];if(!Array.isArray(a))return[];return a.filter(function(f){return f&&typeof f.nombre==='string'&&typeof f.numero==='string'&&typeof f.palabra==='string'}).map(function(f){return{nombre:f.nombre,relacion:String(f.relacion||''),numero:f.numero,palabra:f.palabra}})}catch(e){return[]}}
+function saveAdded(){try{localStorage.setItem('freno.fam',JSON.stringify(added))}catch(e){}}
+var added=loadAdded();
+function fams(){return PRE.concat(added)}
+function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'')}
+function digits(s){return String(s).replace(/\D/g,'')}
+
+/* ---------- Estado ---------- */
+var timers=[];
+function later(fn,ms){var id=setTimeout(function(){var i=timers.indexOf(id);if(i>-1)timers.splice(i,1);fn()},ms);timers.push(id);return id}
+function clearLater(){timers.forEach(clearTimeout);timers=[]}
+function fresh(){return{screen:'home',call:null,pending:'mibanco',bank:'mibanco',claimed:0,out:null,famErr:''}}
+var S=fresh();
+var clock={base:9600,t0:Date.now()};
+function devSec(){return(clock.base+(Date.now()-clock.t0)/1000)%86400}
+function hh(){return Math.floor(devSec()/3600)}
+function pad(n){return n<10?'0'+n:''+n}
+function hhmm(){var s=Math.floor(devSec());return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))}
+function active(){return !!(S.call&&S.call.accepted)}
+function elapsed(){var c=S.call;return(c&&c.accepted)?(Date.now()-c.t0)/1000+c.off:0}
+function mmss(sec){sec=Math.floor(sec);return pad(Math.floor(sec/60))+':'+pad(sec%60)}
+function bankName(id){return id==='austral'?'Banco Austral':'Mi Banco'}
+
+/* ---------- Mensajes ---------- */
+var toastT=0;
+function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){e.classList.remove('show')},2800)}
+function hint(t){toast(t)}
+
+/* ---------- Acciones ---------- */
+function randNum(){
+  var n,tries=0;
+  do{var a=''+(1000+Math.floor(Math.random()*9000)),b=''+(1000+Math.floor(Math.random()*9000));n='+56 9 '+a+' '+b;tries++}
+  while(fams().some(function(f){return digits(f.numero)===digits(n)})&&tries<50);
+  return n;
+}
+function newCall(known,num){
+  if(S.call&&S.call.accepted){hint('Ya hay una llamada activa. Cuelga primero.');return}
+  var c={num:num||'',name:'',rel:'',known:known,accepted:false,t0:0,off:0,verified:false,bankOpened:false,blockedUntil:0};
+  if(known){var f=fams()[0];c.num=f.numero;c.name=f.nombre;c.rel=f.relacion}
+  S.call=c;S.screen='incoming';render();
+}
+function accept(){var c=S.call;if(!c||c.accepted)return;c.accepted=true;c.t0=Date.now();S.screen='call';render()}
+function reject(){S.call=null;S.screen='home';render()}
+function hangup(){
+  var c=S.call;
+  if(!c){hint('No hay llamada para colgar.');return}
+  if(!c.accepted){reject();return}
+  var was=S.screen;S.call=null;
+  if(was==='intercept'||was==='verify'||was==='blocked'){S.screen='bank';S.bank=S.pending||'mibanco'}
+  else if(was==='call')S.screen='home';
+  render();toast('Llamada finalizada');
+}
+function openBank(id){
+  var c=S.call;
+  if(c&&!c.accepted){hint('Primero acepta la llamada que está sonando.');return}
+  S.bank=id;S.pending=id;
+  if(!c)S.screen='bank';
+  else{
+    c.bankOpened=true;
+    if(c.known||c.verified)S.screen='bank';
+    else if(c.blockedUntil&&Date.now()<c.blockedUntil)S.screen='blocked';
+    else S.screen='intercept';
+  }
+  render();
+}
+function submitWord(v){
+  var c=S.call;if(!c)return;
+  var f=fams()[S.claimed]||fams()[0];
+  var n=norm(v);
+  if(n!==''&&n===norm(f.palabra)){c.verified=true;c.blockedUntil=0;S.screen='bank';S.bank=S.pending}
+  else{c.blockedUntil=Date.now()+30000;S.screen='blocked'}
+  render();
+}
+function remaining(){var c=S.call;return c?Math.max(0,Math.ceil((c.blockedUntil-Date.now())/1000)):0}
+function callOut(){
+  var f=fams()[S.claimed]||fams()[0];
+  S.call=null;S.out={name:f.nombre,num:f.numero,on:false,t0:0};S.screen='outgoing';render();
+}
+
+/* ---------- Guía de la demo ---------- */
+var START=9600,UNKNOWN='+56 9 4410 2287',TOTAL=9;
+var quiet=false,replay=false,step=1;
+var STEPS=[
+ {t:'Madrugada',n:['Son las 02:40. Rosa (68, ficticia) duerme con el celular al lado. Tranquilein vigila en segundo plano, sin escuchar nada.'],a:function(){}},
+ {t:'Llamada desconocida',n:['Entra una llamada de un número que Rosa no tiene guardado.'],a:function(){newCall(false,UNKNOWN)}},
+ {t:'«Mamá, soy yo, Camila»',n:['Una voz llorando dice ser su hija: «Choqué, se me rompió el celular, te llamo de otro. Necesito plata ya».','Tranquilein no oye esto: solo sabe que hay una llamada activa.'],a:function(){accept()}},
+ {t:'La presión sigue',n:['Lleva más de tres minutos al teléfono. El pánico hace su trabajo.'],a:function(){var c=S.call;if(c&&c.accepted){c.off=(replay?183:177)-(Date.now()-c.t0)/1000;tick()}}},
+ {t:'Rosa abre Mi Banco',n:['Con la llamada activa, Rosa abre Mi Banco para transferir. Tranquilein tapa el banco antes de que alcance a operar.'],a:function(){openBank('mibanco')}},
+ {t:'¿Palabra clave?',n:['La supuesta Camila nunca dice la palabra clave familiar. Rosa intenta adivinar. Solo tiene un intento.'],a:function(){S.claimed=0;S.screen='verify';render();var i=$('#word');if(i)i.value='perro'}},
+ {t:'No transfieras',n:['La palabra no coincide. El banco queda bloqueado 30 segundos y la app le ofrece llamar a Camila a su número guardado.'],a:function(){submitWord('perro')}},
+ {t:'Rosa llama a la Camila real',n:['Rosa cuelga y llama ella al número guardado de su hija, un canal que el estafador no controla.'],a:function(){callOut()}},
+ {t:'Estafa evitada',n:['Era una estafa. Rosa no transfirió nada.'],a:function(){if(S.out){S.out.on=true;S.out.t0=Date.now();render()}}}
+];
+function resetAll(){
+  clearLater();clearTimeout(toastT);
+  $('#toast').classList.remove('show');
+  added=[];try{localStorage.removeItem('freno.fam')}catch(e){}
+  S=fresh();
+}
+function paintGuide(){
+  var d=STEPS[step-1];
+  $('#g-count').textContent='Paso '+step+' de '+TOTAL;
+  $('#g-bar').style.width=(step/TOTAL*100)+'%';
+  $('#g-title').textContent=d.t;
+  $('#g-txt').innerHTML=d.n.map(function(x){return '<p>'+esc(x)+'</p>'}).join('');
+  $('#g-close').hidden=step!==TOTAL;
+  $('#g-next').textContent=step===TOTAL?'Repetir demo':'Siguiente';
+  $('#g-back').disabled=step===1;
+}
+function goStep(n,animate){
+  resetAll();
+  if(n===1)clock={base:START,t0:Date.now()};
+  quiet=true;replay=true;
+  for(var i=2;i<n;i++)STEPS[i-1].a();
+  replay=false;
+  if(n===1)render();else tick();
+  quiet=!animate;
+  if(n>1)STEPS[n-1].a();
+  quiet=false;
+  step=n;paintGuide();
+}
+function next(){if(step>=TOTAL)goStep(1,false);else goStep(step+1,true)}
+function back(){if(step>1)goStep(step-1,false)}
+
+/* ---------- Pantallas ---------- */
+var APPS=[
+ {id:'phone',n:'Teléfono',i:'phone',bg:'#2a2a30'},
+ {id:'msg',n:'Mensajes',i:'msg',bg:'#2a2a30'},
+ {id:'cam',n:'Cámara',i:'cam',bg:'#2a2a30'},
+ {id:'set',n:'Ajustes',i:'set',bg:'#2a2a30'},
+ {id:'mibanco',n:'Mi Banco',i:'bank',bg:'#1D4ED8'},
+ {id:'austral',n:'Banco Austral',i:'austral',bg:'#B45309'},
+ {id:'freno',n:'Tranquilein',i:'freno',bg:'#E5243B'}
+];
+function vHome(){
+  return '<div class="scr home"><div class="grid">'+APPS.map(function(a){
+    return '<button class="app" data-act="app" data-app="'+a.id+'">'+ic(a.i,'ico').replace('class="ico"','class="ico" style="background:'+a.bg+'"')+'<span'+(a.n.length>10?' class="lbl-long"':'')+'>'+a.n+'</span></button>'}).join('')+'</div><p class="hello">Datos ficticios</p></div>';
+}
+function btn(act,icon,cls,label){return '<button class="rnd" data-act="'+act+'"><span class="c '+cls+'">'+svg(icon)+'</span>'+label+'</button>'}
+function vIncoming(){
+  var c=S.call;
+  var big=c.known?esc(c.name):esc(c.num),sub=c.known?esc(c.rel)+' · '+esc(c.num):'Número desconocido';
+  return '<div class="scr callscr"><div class="top"><div class="avatar">'+svg('user')+'</div><div class="sub">Llamada entrante</div><div class="big tn">'+big+'</div><div class="sub">'+sub+'</div></div>'+
+   '<div class="acts">'+btn('reject','phone','r hang','Rechazar')+btn('accept','phone','g','Aceptar')+'</div></div>';
+}
+function vCall(){
+  var c=S.call;
+  var big=c.known?esc(c.name):esc(c.num),sub=c.known?esc(c.rel)+' · '+esc(c.num):'Número desconocido';
+  return '<div class="scr callscr"><div class="top"><div class="avatar">'+svg('user')+'</div><div class="big tn">'+big+'</div><div class="sub">'+sub+'</div><div class="timer tn" id="ctimer">'+mmss(elapsed())+'</div></div>'+
+   '<div class="acts">'+btn('hang','phone','r hang','Colgar')+btn('home','back','n','Inicio')+'</div></div>';
+}
+function vBank(){
+  var id=S.bank,c=S.call,b='';
+  if(c&&c.known)b='<span class="badge">'+svg('check')+'Número de confianza</span>';
+  else if(c&&c.verified)b='<span class="badge">'+svg('check')+'Llamada verificada</span>';
+  return '<div class="scr bank b-'+id+'"><div class="bhead">'+ic(id==='austral'?'austral':'bank')+bankName(id)+'</div><div class="scrbody">'+b+
+   '<h2>Hola, Usuario</h2><span class="saldo">Saldo oculto</span><div class="bbtns"><button data-act="bsim">Transferir</button><button data-act="bsim">Pagar</button><button data-act="bsim">Movimientos</button></div>'+
+   '<button class="linkbtn" data-act="home">Volver al inicio</button></div></div>';
+}
+function vIntercept(){
+  return '<div class="scr hit"><h2>Tranquilein detuvo esta transferencia</h2><ul>'+
+   '<li>'+svg('warn')+'Llamada de un número que no está en tus familiares</li>'+
+   '<li>'+svg('warn')+'Abriste '+bankName(S.pending)+' con la llamada activa</li></ul>'+
+   '<p class="rec">Cuelga y llama tú por un canal verificado: el número guardado de tu familiar o el del reverso de tu tarjeta.</p>'+
+   '<div class="btns"><button class="btn w" data-act="toverify">Verificar palabra clave</button><button class="btn o" data-act="hang">Colgar</button></div></div>';
+}
+function vVerify(){
+  var opts=fams().map(function(f,i){return '<option value="'+i+'"'+(i===S.claimed?' selected':'')+'>'+esc(f.nombre)+' ('+esc(f.relacion)+')</option>'}).join('');
+  return '<form class="scr ver" data-form="verify" autocomplete="off"><h2>Verificar palabra clave</h2>'+
+   '<label for="who">¿Quién dice ser?</label><select id="who">'+opts+'</select>'+
+   '<label for="word">Palabra clave</label><input id="word" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••">'+
+   '<p class="rule">La palabra solo vale si tu familiar la dijo primero, por iniciativa propia. No se la pidas tú.</p>'+
+   '<div class="btns"><button type="submit" class="btn w">Verificar</button><button type="button" class="btn gh" data-act="hang">Colgar</button></div></form>';
+}
+function vBlocked(){
+  var f=fams()[S.claimed]||fams()[0],r=remaining();
+  return '<div class="scr blk"><div class="band"><h2>No transfieras</h2><p class="tx">La palabra no coincide. Cuelga y llama tú a tu familiar.</p></div>'+
+   '<div class="cd tn" id="cd">'+r+'</div><div class="cdl">segundos para poder reintentar</div>'+
+   '<div class="btns"><button class="btn rd" data-act="callout">Llamar a '+esc(f.nombre)+'</button><button class="btn gh" data-act="hang">Colgar</button><button class="btn w" id="retry" data-act="retry"'+(r>0?' disabled':'')+'>Reintentar</button></div></div>';
+}
+function vOut(){
+  var o=S.out;
+  if(o.on)return '<div class="scr callscr"><div class="top"><div class="avatar">'+svg('user')+'</div><div class="sub">Llamada saliente (simulada)</div><div class="big">'+esc(o.name)+'</div><div class="sub tn">'+esc(o.num)+'</div><div class="timer tn" id="otimer">00:00</div><div class="cap"><small>Simulación</small>Camila: «Mamá, estoy en mi casa, estoy bien»</div></div><div class="acts">'+btn('cut','phone','r hang','Cortar')+'</div></div>';
+  return '<div class="scr callscr"><div class="top"><div class="avatar">'+svg('user')+'</div><div class="sub">Llamada saliente (simulada)</div><div class="big">Llamando a '+esc(o.name)+'</div><div class="sub tn">'+esc(o.num)+'</div></div><div class="acts">'+btn('cut','phone','r hang','Cortar')+'</div></div>';
+}
+function vFam(){
+  var list=fams().map(function(f){return '<div class="fi"><b>'+esc(f.nombre)+'</b> · '+esc(f.relacion)+'<span class="tn">'+esc(f.numero)+' · palabra: ••••••</span></div>'}).join('');
+  return '<div class="scr fam"><div class="hd"><button class="ib back" data-act="home" aria-label="Volver">'+svg('back')+'</button><h2>Mis familiares</h2></div>'+
+   '<div class="flist">'+list+'</div>'+
+   '<form data-form="fam" autocomplete="off"><input id="f-n" placeholder="Nombre"><input id="f-r" placeholder="Relación"><input id="f-t" class="full" placeholder="+56 9 XXXX XXXX" inputmode="tel"><input id="f-p" class="full" type="password" autocomplete="off" placeholder="Palabra clave">'+
+   '<p class="err" id="f-e">'+esc(S.famErr)+'</p><button type="submit" class="btn w full">Agregar familiar</button></form></div>';
+}
+function render(){
+  var h;
+  switch(S.screen){
+    case 'incoming':h=vIncoming();break;case 'call':h=vCall();break;case 'bank':h=vBank();break;
+    case 'intercept':h=vIntercept();break;case 'verify':h=vVerify();break;case 'blocked':h=vBlocked();break;
+    case 'outgoing':h=vOut();break;case 'fam':h=vFam();break;default:h=vHome();
+  }
+  $('#screen').innerHTML=h;
+  tick();
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click',function(e){
+  var gb=e.target.closest('[data-g]');
+  if(gb){var g=gb.getAttribute('data-g');gb.blur();if(g==='next')next();else if(g==='back')back();else goStep(1,false);return}
+  if(e.target.closest('#fs')){fullscreen();e.target.closest('#fs').blur();return}
+  var el=e.target.closest('[data-act]');if(!el)return;
+  var a=el.getAttribute('data-act');
+  if(a==='app'){
+    var id=el.getAttribute('data-app');
+    if(id==='mibanco'||id==='austral')openBank(id);
+    else if(id==='freno'){S.famErr='';S.screen='fam';render()}
+    else if(id==='phone'){if(active()){S.screen='call';render()}else toast('Sin llamadas recientes (simulación)')}
+    else toast('No disponible en la simulación');
+  }
+  else if(a==='home'){S.screen='home';render()}
+  else if(a==='accept')accept();
+  else if(a==='reject')reject();
+  else if(a==='hang')hangup();
+  else if(a==='tocall'){if(active()){S.screen='call';render()}}
+  else if(a==='toverify'){S.screen='verify';render()}
+  else if(a==='retry'){if(remaining()===0){S.screen='verify';render()}}
+  else if(a==='callout')callOut();
+  else if(a==='cut'){S.out=null;S.screen='home';render()}
+  else if(a==='bsim')toast('Acción simulada: sin datos reales');
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();
+  var f=e.target.getAttribute('data-form');
+  if(f==='verify'){var i=$('#word');submitWord(i?i.value:'')}
+  else if(f==='fam'){
+    var n=$('#f-n').value.trim(),r=$('#f-r').value.trim(),t=$('#f-t').value.trim(),p=$('#f-p').value.trim();
+    if(!n||!r||!t||!p){S.famErr='Completa todos los campos.';$('#f-e').textContent=S.famErr;return}
+    added.push({nombre:n,relacion:r,numero:t,palabra:p});saveAdded();S.famErr='';render();
+  }
+});
+document.addEventListener('change',function(e){if(e.target.id==='who')S.claimed=+e.target.value||0});
+function fullscreen(){try{var r=document.documentElement.requestFullscreen;if(r){var p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(function(){hint('El navegador no permitió pantalla completa.')})}}catch(e){}}
+document.addEventListener('keydown',function(e){
+  var t=e.target,tag=t&&t.tagName;
+  if(e.key==='Escape'){if(t&&t.blur)t.blur();return}
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key;
+  if(k==='p'||k==='P'){$('#pres').classList.toggle('hidden');return}
+  if(k==='f'||k==='F'){fullscreen();return}
+  if(k==='r'||k==='R'){goStep(1,false);return}
+  if(k==='ArrowLeft'){e.preventDefault();back();return}
+  if(k==='ArrowRight'){e.preventDefault();next();return}
+  if((k===' '||k==='Enter')&&tag!=='BUTTON'){e.preventDefault();next()}
+});
+
+/* ---------- Actualización en vivo ---------- */
+var lastScore=-1;
+function setRow(id,txt,on){var e=$(id);e.textContent=txt;e.className='vl'+(id==='#v-long'||id==='#v-night'?' tn':'')+(on?' on':' off')}
+function tick(){
+  var act=active(),c=S.call,el=elapsed(),night=(hh()>=23||hh()<6);
+  $('#clock').textContent=hhmm();
+  var pill=$('#pill');pill.hidden=!(act&&S.screen!=='call');
+  if(act){$('#pilltxt').textContent=mmss(el)}
+  var ct=$('#ctimer');if(ct)ct.textContent=mmss(el);
+  var ot=$('#otimer');if(ot&&S.out&&S.out.on)ot.textContent=mmss((Date.now()-S.out.t0)/1000);
+  if(S.screen==='blocked'){var r=remaining(),cd=$('#cd'),rt=$('#retry');if(cd)cd.textContent=r;if(rt)rt.disabled=r>0}
+  var bank=act&&c.bankOpened,long=act&&el>180;
+  setRow('#v-call',act?'Sí':'No',act);
+  setRow('#v-saved',act?(c.known?'Sí':'No'):'—',act);
+  setRow('#v-bank',bank?'Sí':'No',bank);
+  setRow('#v-long',(long?'Sí':'No')+' · '+mmss(el),long);
+  setRow('#v-night',(night?'Sí':'No')+' · '+hhmm(),night);
+  $('#c-call').className='chip'+(act?' on':'');$('#c-bank').className='chip'+(bank?' on':'');$('#c-long').className='chip'+(long?' on':'');$('#c-night').className='chip'+(night?' on':'');
+  var total=(act?3:0)+(bank?3:0)+(long?1:0)+(night?1:0);
+  $('#s-n').textContent=total;
+  if(total!==lastScore){
+    if(lastScore!==-1&&!quiet){var sc=$('#score');sc.classList.remove('bump');void sc.offsetWidth;sc.classList.add('bump')}
+    lastScore=total;
+  }
+  var st='Vigilando';
+  if(S.screen==='intercept'||S.screen==='verify')st='Interceptado';
+  else if(S.screen==='blocked')st='Bloqueado';
+  else if(act&&c.known)st='Número de confianza';
+  else if(act&&c.verified)st='Verificado';
+  else if(act&&c.blockedUntil&&Date.now()<c.blockedUntil)st='Bloqueado';
+  $('#s-state').textContent=st;$('#state').setAttribute('data-s',st);
+}
+setInterval(tick,250);
+goStep(1,false);
+})();
+</script>
+</body>
+</html>
